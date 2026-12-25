@@ -16,6 +16,7 @@ const REFRESH_MS = 5 * 60 * 1000;
 const CUSTOM_SOURCE_REFRESH_MS = 15 * 60 * 1000;
 const COMPACT_VIDEO_LIMIT = 4;
 const MOBILE_COMPACT_VIDEO_LIMIT = 1;
+const UNDO_TOAST_MS = 20 * 1000;
 const compactViewport = window.matchMedia('(max-width: 760px)');
 const RSS2JSON_API_URL = 'https://api.rss2json.com/v1/api.json';
 const PIPED_INSTANCE_LIST_URL = 'https://raw.githubusercontent.com/TeamPiped/documentation/main/content/docs/public-instances/index.md';
@@ -312,7 +313,7 @@ function channelMarkup(source) {
           <h2 id="channel-${escapeHtml(source.id)}">
             <a href="${escapeHtml(safeUrl(source.url))}" target="_blank" rel="noreferrer">${title}</a>
           </h2>
-          <p>${unwatched.length} à regarder · dernière publication ${latestLabel}</p>
+          <p>${plural(unwatched.length, 'vidéo non visionnée', 'vidéos non visionnées')} · dernière publication ${latestLabel}</p>
         </div>
         <div class="channel-actions">
           <button type="button" class="reset-button" data-reset-source="${escapeHtml(source.id)}" ${canReset ? '' : 'disabled'}>
@@ -393,7 +394,7 @@ function setUndo(action) {
     state.undo = null;
     state.undoTimer = null;
     renderUndo();
-  }, 6500);
+  }, UNDO_TOAST_MS);
 }
 
 function markClicked(itemId) {
