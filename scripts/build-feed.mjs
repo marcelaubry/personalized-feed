@@ -77,6 +77,24 @@ function fallbackSource(entry, error) {
   };
 }
 
+const VERSIONED_ASSETS = ['app.js', 'tracker-utils.js', 'youtube-client.js', 'styles.css'];
+
+async function versionStaticAssets() {
+  const hash = createHash('sha256');
+  for (const asset of VERSIONED_ASSETS) hash.update(await readFile(path.join(distDir, asset)));
+  const version = hash.digest('hex').slice(0, 10);
+  for (const file of ['index.html', 'app.js']) {
+    const filePath = path.join(distDir, file);
+    let content = await readFile(filePath, 'utf8');
+    for (const asset of VERSIONED_ASSETS) {
+      content = content
+        .replaceAll(`'./${asset}'`, `'./${asset}?v=${version}'`)
+        .replaceAll(`"./${asset}"`, `"./${asset}?v=${version}"`);
+    }
+    await writeFile(filePath, content);
+  }
+}
+
 async function build() {
   const generatedAt = new Date().toISOString();
   const config = JSON.parse(await readFile(configPath, 'utf8'));
@@ -119,6 +137,7 @@ async function build() {
   await cp(publicDir, distDir, { recursive: true });
   await mkdir(path.join(distDir, 'data'), { recursive: true });
   await writeFile(path.join(distDir, 'data', 'feed.json'), `${JSON.stringify(payload, null, 2)}\n`);
+  await versionStaticAssets();
   await copyFile(path.join(distDir, 'index.html'), path.join(distDir, '404.html'));
 
   console.log(`Built ${items.length} items from ${sources.length} sources at ${generatedAt}`);

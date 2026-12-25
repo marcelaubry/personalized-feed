@@ -94,10 +94,13 @@ function loadPersistedState() {
         : [],
       customSources: Array.isArray(parsed.customSources)
         ? parsed.customSources.map(normalizeStoredCustomSource).filter(Boolean)
+        : [],
+      newlyAddedSourceIds: Array.isArray(parsed.newlyAddedSourceIds)
+        ? parsed.newlyAddedSourceIds.filter((id) => typeof id === 'string')
         : []
     };
   } catch {
-    return { watched: {}, clicked: {}, hiddenSourceIds: [], customSources: [] };
+    return { watched: {}, clicked: {}, hiddenSourceIds: [], customSources: [], newlyAddedSourceIds: [] };
   }
 }
 
@@ -112,7 +115,7 @@ const state = {
   hiddenSourceIds: new Set(persisted.hiddenSourceIds),
   customSources: persisted.customSources,
   expandedSources: new Set(),
-  newlyAddedSources: new Set(),
+  newlyAddedSources: new Set(persisted.newlyAddedSourceIds),
   addingSource: false,
   undo: null,
   undoTimer: null,
@@ -129,7 +132,8 @@ function savePreferences() {
         watched: state.watched,
         clicked: state.clicked,
         hiddenSourceIds: [...state.hiddenSourceIds],
-        customSources: state.customSources
+        customSources: state.customSources,
+        newlyAddedSourceIds: [...state.newlyAddedSources]
       })
     );
   } catch {
@@ -456,7 +460,6 @@ function removeSource(sourceId) {
   }
 
   state.expandedSources.delete(sourceId);
-  state.newlyAddedSources.delete(sourceId);
   savePreferences();
   setUndo(action);
   render();
@@ -751,7 +754,7 @@ async function buildCustomSource(input) {
   if (builtInDuplicate) {
     if (state.hiddenSourceIds.has(builtInDuplicate.id)) {
       state.hiddenSourceIds.delete(builtInDuplicate.id);
-      state.newlyAddedSources.add(builtInDuplicate.id);
+      showLatestVideosOfAddedSource(builtInDuplicate.id, videosForSource(state.feed?.items ?? [], builtInDuplicate.id));
       savePreferences();
       return null;
     }
@@ -792,6 +795,13 @@ async function buildCustomSource(input) {
   return shell;
 }
 
+function showLatestVideosOfAddedSource(sourceId, items) {
+  state.newlyAddedSources.add(sourceId);
+  for (const item of sortVideosNewestFirst(items ?? []).slice(0, NEW_CHANNEL_VIDEO_LIMIT)) {
+    delete state.watched[item.id];
+  }
+}
+
 async function addChannel(event) {
   event.preventDefault();
   const input = elements.addChannelInput.value.trim();
@@ -803,7 +813,7 @@ async function addChannel(event) {
     const source = await buildCustomSource(input);
     if (source) {
       state.customSources.push(source);
-      state.newlyAddedSources.add(source.id);
+      showLatestVideosOfAddedSource(source.id, source.items);
     }
     savePreferences();
     elements.addChannelInput.value = '';
