@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyResetToWatched, mergeVideoItems, videoDisplayLimit, videosForSource } from '../public/tracker-utils.js';
+import {
+  applyResetToWatched,
+  mergeVideoItems,
+  moveToBottomOfCategory,
+  orderSourcesBy,
+  sortIdsByCount,
+  videoDisplayLimit,
+  videosForSource
+} from '../public/tracker-utils.js';
 
 const items = [
   {
@@ -94,4 +102,22 @@ test('videoDisplayLimit shows ten videos for a newly added channel', () => {
   assert.equal(videoDisplayLimit({ ...limits, expanded: false, newlyAdded: true }), 10);
   assert.equal(videoDisplayLimit({ ...limits, compactLimit: 1, expanded: false, newlyAdded: true }), 10);
   assert.equal(videoDisplayLimit({ ...limits, expanded: true, newlyAdded: false }), Infinity);
+});
+
+test('orderSourcesBy follows the saved order and appends unknown sources in place', () => {
+  const sources = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  assert.deepEqual(orderSourcesBy(sources, ['c', 'a']).map((source) => source.id), ['c', 'a', 'b', 'd']);
+});
+
+test('sortIdsByCount puts channels with fewer displayed videos first and keeps ties stable', () => {
+  const counts = new Map([['a', 2], ['b', 1], ['c', 0], ['d', 1]]);
+  assert.deepEqual(sortIdsByCount(['a', 'b', 'c', 'd'], counts), ['c', 'b', 'd', 'a']);
+});
+
+test('moveToBottomOfCategory moves a channel after the last channel with the same count', () => {
+  const counts = new Map([['a', 1], ['b', 1], ['c', 1], ['d', 2], ['e', 2]]);
+  assert.deepEqual(moveToBottomOfCategory(['a', 'b', 'c', 'd', 'e'], 'a', counts), ['b', 'c', 'a', 'd', 'e']);
+  assert.deepEqual(moveToBottomOfCategory(['a', 'b', 'c', 'd', 'e'], 'd', counts), ['a', 'b', 'c', 'e', 'd']);
+  assert.deepEqual(moveToBottomOfCategory(['a', 'b', 'c', 'd', 'e'], 'e', counts), ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(moveToBottomOfCategory(['a', 'b', 'c', 'd', 'e'], 'c', counts), ['a', 'b', 'c', 'd', 'e']);
 });

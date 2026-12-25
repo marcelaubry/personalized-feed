@@ -17,6 +17,8 @@ Le site est publié sur GitHub Pages à <https://marcelaubry.github.io/personali
 6. Cliquer sur une vidéo l’ouvre sur YouTube et la colore comme « déjà cliquée », sans la marquer comme visionnée.
 7. Le bouton **×** de chaque vidéo la marque manuellement comme visionnée et la retire de la file d’attente.
 8. Un bouton **Reset** ne conserve que la vidéo la plus récente de cette chaîne; **Reset global** fait la même chose pour toutes les chaînes affichées.
+9. **Trier** place en haut les chaînes qui affichent le moins de vidéos (1 vidéo avant 2, etc.); l’ordre ne change jamais tout seul, même quand une vidéo est retirée.
+10. Le bouton **↓** d’une chaîne la déplace en bas de sa catégorie, c’est-à-dire après la dernière chaîne qui affiche le même nombre de vidéos.
 
 Chaque chaîne affiche d’abord quatre vidéos (une sur petit écran) pour garder la page compacte; une chaîne qui vient d’être ajoutée affiche ses 10 dernières vidéos. Le bouton **+ N autres** déplie sa file complète.
 
