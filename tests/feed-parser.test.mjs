@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseFeed } from '../scripts/lib/feed-parser.mjs';
+import { parseFeed, truncateText } from '../scripts/lib/feed-parser.mjs';
 
 const atomFixture = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
@@ -62,4 +62,24 @@ test('parses RSS article feeds', () => {
   assert.equal(item.image, 'https://example.com/image.jpg');
   assert.deepEqual(item.topics, ['Politics']);
   assert.equal(item.summary, 'The council approved the measure after debate.');
+});
+
+test('removes video boilerplate from summaries and truncates at word boundaries', () => {
+  const boilerplateFeed = atomFixture.replace(
+    'A detailed &lt;b&gt;description&lt;/b&gt; of the video.',
+    `Japan revealed a bombshell budget with a warning for the global bond market.
+Follow me on X here: https://x.example.com/channel
+Helpful videos for gold investing:
+- Start With Silver Or Go Straight For Gold?
+- How High Can Gold Prices Go?`
+  );
+  const feed = parseFeed(boilerplateFeed, 'https://www.youtube.com/feeds/videos.xml?channel_id=UCexample');
+  const [item] = feed.items;
+  assert.equal(item.summary, 'Japan revealed a bombshell budget with a warning for the global bond market.');
+  assert.doesNotMatch(item.summary, /helpful videos|follow me|start with silver/i);
+
+  const words = 'alpha '.repeat(80).trim();
+  const truncated = truncateText(words, 80);
+  const withoutEllipsis = truncated.slice(0, -1);
+  assert.equal(words[withoutEllipsis.length], ' ');
 });
