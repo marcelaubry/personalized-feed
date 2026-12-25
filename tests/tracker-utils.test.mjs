@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyResetToWatched, videosForSource } from '../public/tracker-utils.js';
+import { applyResetToWatched, mergeVideoItems, videosForSource } from '../public/tracker-utils.js';
 
 const items = [
   {
@@ -64,4 +64,26 @@ test('global reset applies independently to every requested source', () => {
   assert.equal(watched['newest-b'], undefined);
   assert.equal(watched['middle-a'], '2026-12-25T17:00:00.000Z');
   assert.equal(watched['oldest-a'], '2026-12-25T17:00:00.000Z');
+});
+
+test('mergeVideoItems deduplicates, preserves backlog and sorts newest first', () => {
+  const merged = mergeVideoItems(
+    [items[1], items[2]],
+    [items[0], { ...items[1], title: 'updated title' }],
+    15
+  );
+
+  assert.deepEqual(merged.map((item) => item.id), ['newest-a', 'middle-a', 'oldest-a']);
+  assert.equal(merged[1].title, 'updated title');
+
+  const limited = mergeVideoItems(items, [], 2);
+  assert.deepEqual(limited.map((item) => item.id), ['newest-a', 'newest-b']);
+
+  const preserved = mergeVideoItems(
+    [{ ...items[0], publishedAt: '2026-12-25T15:00:00.000Z', firstSeenAt: '2026-12-25T15:05:00.000Z' }],
+    [{ ...items[0], publishedAt: null, firstSeenAt: '2026-12-26T00:00:00.000Z' }],
+    15
+  );
+  assert.equal(preserved[0].publishedAt, '2026-12-25T15:00:00.000Z');
+  assert.equal(preserved[0].firstSeenAt, '2026-12-25T15:05:00.000Z');
 });

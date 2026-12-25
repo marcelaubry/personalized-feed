@@ -9,38 +9,24 @@ Le site est publié sur GitHub Pages à <https://marcelaubry.github.io/personali
 
 ## Fonctionnement
 
-1. `sources.config.json` contient la liste des chaînes à suivre.
-2. Une action GitHub planifiée récupère les flux publics YouTube toutes les 20 minutes.
-3. Le workflow construit un site statique dans `dist/` et le déploie sur GitHub Pages.
-4. Dans le navigateur, chaque chaîne affiche ses vidéos récentes non visionnées.
-5. Cliquer sur une vidéo l’ouvre sur YouTube et la marque comme visionnée sur cet appareil.
-6. Un bouton **Reset chaîne** ne conserve que la vidéo la plus récente de cette chaîne; **Reset global** fait la même chose pour toutes les chaînes.
+1. `sources.config.json` contient les chaînes initiales à suivre.
+2. Une action GitHub planifiée récupère leurs flux publics YouTube toutes les 20 minutes.
+3. Le workflow construit un site statique compact dans `dist/` et le déploie sur GitHub Pages.
+4. Le champ **Chaîne** de la page permet d’ajouter une chaîne par nom, `@handle` ou adresse YouTube, sans ouvrir GitHub.
+5. Le bouton **×** à côté d’une chaîne la retire de la liste affichée; une annulation est proposée quelques secondes.
+6. Cliquer sur une vidéo l’ouvre sur YouTube et la colore comme « déjà cliquée », sans la marquer comme visionnée.
+7. Le bouton **×** de chaque vidéo la marque manuellement comme visionnée et la retire de la file d’attente.
+8. Un bouton **Reset** ne conserve que la vidéo la plus récente de cette chaîne; **Reset global** fait la même chose pour toutes les chaînes affichées.
 
-L’état « visionné » est stocké dans `localStorage`: il reste local au navigateur et n’exige ni compte ni serveur. Les flux publics YouTube ne fournissent que les vidéos récentes de chaque chaîne (habituellement les 15 dernières), ce qui correspond à l’objectif de suivi des nouveautés.
+Chaque chaîne affiche d’abord quatre vidéos (une sur petit écran) pour garder la page compacte; le bouton **+ N autres** déplie sa file complète.
 
-## Ajouter ou retirer une chaîne
+L’état « cliqué », l’état « visionné » et les modifications de la liste de chaînes sont stockés dans `localStorage`: ils restent locaux au navigateur et n’exigent ni compte ni serveur. Les flux publics YouTube ne fournissent que les vidéos récentes de chaque chaîne (habituellement les 15 dernières), ce qui correspond à l’objectif de suivi des nouveautés.
 
-Modifier [`sources.config.json`](sources.config.json) :
+## Ajouts de chaînes dans le navigateur
 
-```json
-{
-  "refreshIntervalMinutes": 20,
-  "sources": [
-    {
-      "title": "Sean Foo Gold",
-      "url": "https://www.youtube.com/@SeanFooGold"
-    },
-    {
-      "title": "Science étonnante",
-      "url": "https://www.youtube.com/@ScienceEtonnante"
-    }
-  ]
-}
-```
+GitHub Pages ne peut pas exécuter de serveur ni modifier `sources.config.json` depuis le navigateur. Les chaînes ajoutées dans la page sont donc enregistrées sur l’appareil de l’utilisateur. [rss2json](https://rss2json.com/docs) fournit la lecture initiale et le secours; la recherche par nom et les actualisations récentes passent par des instances publiques [Piped](https://github.com/TeamPiped/Piped) compatibles CORS. Le site conserve les dernières vidéos récupérées dans le stockage local afin de rester lisible si ces services publics sont momentanément indisponibles.
 
-Pour ajouter une chaîne, copier un objet existant et remplacer `title` et `url`. Pour en retirer une, supprimer son objet. Une fois le changement validé sur `main`, le workflow Pages reconstruit le site.
-
-Le bouton **Modifier les chaînes** du site ouvre directement ce fichier dans GitHub.
+Pour changer les chaînes initiales communes à tous les visiteurs, modifier [`sources.config.json`](sources.config.json). Une fois le changement validé sur `main`, le workflow Pages reconstruit le site.
 
 ## Développement local
 

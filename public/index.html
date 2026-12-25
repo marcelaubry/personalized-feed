@@ -20,15 +20,9 @@
         <div class="hero-copy">
           <p class="eyebrow">Suivi YouTube personnel</p>
           <h1>Vidéos à regarder</h1>
-          <p>
-            Cliquez sur une vidéo pour l’ouvrir dans YouTube et la marquer comme visionnée.
-            Un reset ne conserve que la vidéo la plus récente.
-          </p>
+          <p>Ouvrez une vidéo pour la colorer; utilisez × pour la marquer comme visionnée.</p>
         </div>
         <div class="hero-actions" aria-label="Actions principales">
-          <a id="edit-config" class="button secondary" href="https://github.com/marcelaubry/personalized-feed/edit/main/sources.config.json" target="_blank" rel="noreferrer">
-            Modifier les chaînes
-          </a>
           <button id="refresh-feed" class="button" type="button">Actualiser</button>
           <button id="reset-all" class="button danger" type="button">Reset global</button>
         </div>
@@ -45,6 +39,23 @@
         </div>
       </section>
 
+      <section class="channel-editor" aria-labelledby="add-channel-title">
+        <form id="add-channel-form" class="add-channel-form">
+          <label id="add-channel-title" for="add-channel-input">Chaîne</label>
+          <input
+            id="add-channel-input"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Nom, @chaîne ou adresse YouTube"
+          />
+          <button id="add-channel-button" class="button" type="submit">Ajouter</button>
+          <p class="add-channel-help">Ajouts et retraits enregistrés sur cet appareil.</p>
+          <p id="add-channel-error" class="form-error" hidden></p>
+        </form>
+      </section>
+
       <div id="notice" class="notice" hidden></div>
 
       <div id="channels-container" class="channels-container" aria-live="polite">
@@ -56,24 +67,10 @@
         </div>
       </div>
 
-      <section class="config-help" aria-labelledby="config-help-title">
-        <div>
-          <h2 id="config-help-title">Ajouter ou retirer une chaîne</h2>
-          <p>
-            La liste se modifie dans <code>sources.config.json</code>. Après validation du changement sur
-            <code>main</code>, GitHub Actions reconstruit le site automatiquement.
-          </p>
-        </div>
-        <pre><code>{
-  "title": "Nom de la chaîne",
-  "url": "https://www.youtube.com/@la-chaine"
-}</code></pre>
-      </section>
-
       <footer class="site-footer">
         <p>
-          Les vidéos viennent des flux publics YouTube. L’état « visionné » reste dans le stockage local de
-          ce navigateur. <a href="https://github.com/marcelaubry/personalized-feed">Voir le code source</a>
+          Les vidéos viennent de YouTube; les ajouts instantanés passent par rss2json/Piped. Les états « cliqué » et
+          « visionné » restent dans ce navigateur. <a href="https://github.com/marcelaubry/personalized-feed">Voir le code source</a>
         </p>
       </footer>
     </main>

@@ -22,3 +22,27 @@ export function applyResetToWatched(watched, items, sourceIds, watchedAt) {
   }
   return next;
 }
+
+export function mergeVideoItems(existingItems, incomingItems, limit = 15) {
+  const merged = new Map();
+  for (const item of existingItems ?? []) {
+    if (item?.id) merged.set(item.id, item);
+  }
+  for (const item of incomingItems ?? []) {
+    if (!item?.id) continue;
+    const existing = merged.get(item.id);
+    merged.set(
+      item.id,
+      existing
+        ? {
+            ...existing,
+            ...item,
+            publishedAt: item.publishedAt ?? existing.publishedAt ?? null,
+            image: item.image || existing.image || '',
+            firstSeenAt: existing.firstSeenAt ?? item.firstSeenAt ?? null
+          }
+        : item
+    );
+  }
+  return sortVideosNewestFirst([...merged.values()].filter((item) => item.type === 'video')).slice(0, limit);
+}
