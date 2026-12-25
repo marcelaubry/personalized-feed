@@ -1,46 +1,48 @@
-# The Personal Wire
+# Vidéos YouTube à regarder
 
-A public, New York Times–inspired personalized front page for the publications and channels you choose. The first edition tracks:
+Un site statique simple pour suivre les vidéos YouTube non visionnées des chaînes choisies. Les chaînes initiales sont :
 
-- [Sean Foo](https://www.youtube.com/@SeanFooGold)
-- [The Duran](https://www.youtube.com/@TheDuran)
+- [Sean Foo Gold](https://www.youtube.com/@SeanFooGold)
+- [Science étonnante](https://www.youtube.com/@ScienceEtonnante)
 
-The site is published as a GitHub Pages project site at <https://marcelaubry.github.io/personalized-feed/>. A project site is separate from the account's user site (`marcelaubry.github.io`), so it can use Pages even when a personal website already exists.
+Le site est publié sur GitHub Pages à <https://marcelaubry.github.io/personalized-feed/>.
 
-## How it works
+## Fonctionnement
 
-1. `sources.config.json` lists YouTube channels, RSS/Atom feeds, or publication homepages.
-2. A scheduled GitHub Actions workflow runs every 20 minutes.
-3. The workflow resolves each source, fetches new public feed items, and builds a static `dist/` edition.
-4. GitHub Pages deploys that static edition.
-5. In the browser, personalization stays local: saved stories, read state, hidden stories, and source priority are stored in `localStorage` rather than on a server.
+1. `sources.config.json` contient la liste des chaînes à suivre.
+2. Une action GitHub planifiée récupère les flux publics YouTube toutes les 20 minutes.
+3. Le workflow construit un site statique dans `dist/` et le déploie sur GitHub Pages.
+4. Dans le navigateur, chaque chaîne affiche ses vidéos récentes non visionnées.
+5. Cliquer sur une vidéo l’ouvre sur YouTube et la marque comme visionnée sur cet appareil.
+6. Un bouton **Reset chaîne** ne conserve que la vidéo la plus récente de cette chaîne; **Reset global** fait la même chose pour toutes les chaînes.
 
-The For you page ranks stories by recency, unread/read state, saved-story topics, saved-source affinity, and the source priority you choose.
+L’état « visionné » est stocké dans `localStorage`: il reste local au navigateur et n’exige ni compte ni serveur. Les flux publics YouTube ne fournissent que les vidéos récentes de chaque chaîne (habituellement les 15 dernières), ce qui correspond à l’objectif de suivi des nouveautés.
 
-## Add or change sources
+## Ajouter ou retirer une chaîne
 
-Edit [`sources.config.json`](sources.config.json):
+Modifier [`sources.config.json`](sources.config.json) :
 
 ```json
 {
   "refreshIntervalMinutes": 20,
   "sources": [
-    { "title": "Sean Foo", "url": "https://www.youtube.com/@SeanFooGold" },
-    { "title": "Example Blog", "url": "https://example.com" }
+    {
+      "title": "Sean Foo Gold",
+      "url": "https://www.youtube.com/@SeanFooGold"
+    },
+    {
+      "title": "Science étonnante",
+      "url": "https://www.youtube.com/@ScienceEtonnante"
+    }
   ]
 }
 ```
 
-Supported inputs:
+Pour ajouter une chaîne, copier un objet existant et remplacer `title` et `url`. Pour en retirer une, supprimer son objet. Une fois le changement validé sur `main`, le workflow Pages reconstruit le site.
 
-- YouTube channel handles and channel URLs
-- RSS or Atom feed URLs
-- Publication homepages that advertise an RSS/Atom feed
-- Webpages without a feed, using a best-effort headline extraction fallback
+Le bouton **Modifier les chaînes** du site ouvre directement ce fichier dans GitHub.
 
-Commit the change to `main`; the next Pages workflow run rebuilds the edition.
-
-## Local development
+## Développement local
 
 ```bash
 npm ci
@@ -49,12 +51,12 @@ npm run build
 npm run preview
 ```
 
-Then open <http://localhost:4173>.
+Puis ouvrir <http://localhost:4173>.
 
-`npm run build` fetches live sources and writes the static site to `dist/`.
+`npm run build` récupère les flux publics en direct et écrit le site statique dans `dist/`.
 
-## Deployment
+## Déploiement
 
-GitHub Pages must use **GitHub Actions** as its source under **Settings → Pages**. The workflow in [`.github/workflows/pages.yml`](.github/workflows/pages.yml) deploys pushes to `main`, manual workflow runs, and a 20-minute schedule.
+GitHub Pages doit utiliser **GitHub Actions** comme source dans **Settings → Pages**. Le workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) déploie les poussées vers `main`, les exécutions manuelles et une planification de 20 minutes.
 
-GitHub's scheduler is best-effort, especially during busy periods, so updates are near-real-time rather than webhook-instant. YouTube channels are read through their public Atom feeds; no YouTube API key is required.
+La planification GitHub est best-effort; aucune clé YouTube API n’est requise.

@@ -1,12 +1,12 @@
 {
-  "name": "The Personal Wire",
-  "short_name": "Personal Wire",
-  "description": "A personalized editorial feed built from the publications and channels you choose.",
+  "name": "Vidéos YouTube à regarder",
+  "short_name": "Vidéos YouTube",
+  "description": "Un suivi simple des vidéos YouTube non visionnées pour vos chaînes choisies.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f5ef",
-  "theme_color": "#f7f5ef",
+  "background_color": "#f4f6f8",
+  "theme_color": "#f4f6f8",
   "icons": [
     {
       "src": "./icons/icon-192.png",

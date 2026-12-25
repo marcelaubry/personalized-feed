@@ -1,46 +1,49 @@
+import { applyResetToWatched, sortVideosNewestFirst, videosForSource } from './tracker-utils.js';
+
 const DATA_URL = './data/feed.json';
-const STORAGE_KEY = 'personal-wire-preferences-v1';
+const STORAGE_KEY = 'youtube-unwatched-tracker-v1';
 const REFRESH_MS = 5 * 60 * 1000;
+const EDIT_CONFIG_URL = 'https://github.com/marcelaubry/personalized-feed/edit/main/sources.config.json';
 
 const elements = {
-  currentDate: document.querySelector('#current-date'),
-  updateLine: document.querySelector('#update-line'),
-  searchInput: document.querySelector('#search-input'),
-  sourceFilter: document.querySelector('#source-filter'),
-  reloadFeed: document.querySelector('#reload-feed'),
+  generatedAt: document.querySelector('#generated-at'),
+  unwatchedCount: document.querySelector('#unwatched-count'),
+  refreshButton: document.querySelector('#refresh-feed'),
+  resetAllButton: document.querySelector('#reset-all'),
+  editConfigLink: document.querySelector('#edit-config'),
   notice: document.querySelector('#notice'),
-  sourcesList: document.querySelector('#sources-list'),
-  feedMeta: document.querySelector('#feed-meta'),
-  feedContainer: document.querySelector('#feed-container')
+  channelsContainer: document.querySelector('#channels-container'),
+  undoToast: document.querySelector('#undo-toast'),
+  undoText: document.querySelector('#undo-text'),
+  undoButton: document.querySelector('#undo-button')
 };
 
 const state = {
   feed: null,
   error: null,
-  view: 'foryou',
-  query: '',
-  sourceFilter: 'all',
   reloading: false,
-  prefs: loadPreferences()
+  watched: loadWatched(),
+  undo: null,
+  undoTimer: null
 };
 
-function loadPreferences() {
+function loadWatched() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
-    return {
-      itemStates: parsed.itemStates && typeof parsed.itemStates === 'object' ? parsed.itemStates : {},
-      sourceWeights: parsed.sourceWeights && typeof parsed.sourceWeights === 'object' ? parsed.sourceWeights : {}
-    };
+    const watched = parsed.watched && typeof parsed.watched === 'object' ? parsed.watched : {};
+    return Object.fromEntries(
+      Object.entries(watched).filter(([, value]) => typeof value === 'string' || value === true)
+    );
   } catch {
-    return { itemStates: {}, sourceWeights: {} };
+    return {};
   }
 }
 
-function savePreferences() {
+function saveWatched() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.prefs));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ watched: state.watched }));
   } catch {
-    // Local personalization is optional; private browsing should not break the paper.
+    // Le suivi reste fonctionnel même si le navigateur bloque le stockage local.
   }
 }
 
@@ -62,407 +65,252 @@ function safeUrl(value) {
   }
 }
 
-function itemState(itemId) {
-  return state.prefs.itemStates[itemId] ?? { read: false, saved: false, hidden: false };
+function plural(count, singular, pluralForm) {
+  return `${count} ${count > 1 ? pluralForm : singular}`;
 }
 
-function updateItemState(itemId, patch) {
-  state.prefs.itemStates[itemId] = { ...itemState(itemId), ...patch };
-  savePreferences();
-  render();
-}
-
-function sourceWeight(sourceId) {
-  return Number(state.prefs.sourceWeights[sourceId] ?? 1);
-}
-
-function sourcesById() {
-  return new Map((state.feed?.sources ?? []).map((source) => [source.id, source]));
-}
-
-function formatEditionDate(date = new Date()) {
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric'
-  }).format(date);
-}
-
-function formatClock(date) {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit'
+function formatDateTime(date) {
+  return new Intl.DateTimeFormat('fr-CA', {
+    dateStyle: 'medium',
+    timeStyle: 'short'
   }).format(date);
 }
 
 function relativeTime(isoDate) {
-  if (!isoDate) return 'Newly indexed';
-  const timestamp = Date.parse(isoDate);
-  if (Number.isNaN(timestamp)) return 'Newly indexed';
-  const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
-  if (minutes < 2) return 'Just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hr ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(timestamp);
-}
+  const timestamp = Date.parse(isoDate ?? '');
+  if (Number.isNaN(timestamp)) return 'date inconnue';
 
-function itemTimestamp(item) {
-  return Date.parse(item.publishedAt ?? item.firstSeenAt ?? state.feed?.meta?.generatedAt ?? 0) || 0;
-}
-
-function significantTerms(value) {
-  const stopWords = new Set([
-    'about', 'after', 'again', 'against', 'also', 'and', 'are', 'because', 'been', 'before', 'being',
-    'but', 'can', 'could', 'for', 'from', 'has', 'have', 'how', 'into', 'its', 'just', 'more', 'new',
-    'not', 'now', 'over', 'says', 'that', 'the', 'their', 'this', 'what', 'when', 'why', 'will', 'with',
-    'you', 'your'
-  ]);
-  return String(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, ' ')
-    .split(/[\s-]+/)
-    .filter((word) => word.length >= 4 && !stopWords.has(word));
-}
-
-function topicProfile() {
-  const items = state.feed?.items ?? [];
-  const terms = new Map();
-  for (const item of items) {
-    const status = itemState(item.id);
-    if (!status.saved) continue;
-    for (const term of significantTerms(`${item.title} ${(item.topics ?? []).join(' ')}`)) {
-      terms.set(term, (terms.get(term) ?? 0) + 1);
-    }
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  const units = [
+    ['year', 31536000],
+    ['month', 2592000],
+    ['week', 604800],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60]
+  ];
+  const formatter = new Intl.RelativeTimeFormat('fr-CA', { numeric: 'auto' });
+  for (const [unit, seconds] of units) {
+    const value = Math.floor(elapsedSeconds / seconds);
+    if (value >= 1) return formatter.format(-value, unit);
   }
-  return terms;
+  return 'à l’instant';
 }
 
-function savedCountBySource() {
-  const counts = new Map();
-  for (const item of state.feed?.items ?? []) {
-    if (itemState(item.id).saved) counts.set(item.sourceId, (counts.get(item.sourceId) ?? 0) + 1);
+function allVideos() {
+  return sortVideosNewestFirst((state.feed?.items ?? []).filter((item) => item.type === 'video'));
+}
+
+function unwatchedVideos(items) {
+  return items.filter((item) => !state.watched[item.id]);
+}
+
+function setReloading(reloading) {
+  state.reloading = reloading;
+  elements.refreshButton.disabled = reloading;
+  elements.refreshButton.textContent = reloading ? 'Actualisation…' : 'Actualiser';
+}
+
+function renderMeta() {
+  const generatedAt = state.feed?.meta?.generatedAt ? new Date(state.feed.meta.generatedAt) : null;
+  const totalUnwatched = unwatchedVideos(allVideos()).length;
+
+  elements.generatedAt.textContent = generatedAt
+    ? `Mis à jour ${relativeTime(state.feed.meta.generatedAt)} · ${formatDateTime(generatedAt)}`
+    : state.reloading
+      ? 'Recherche des vidéos…'
+      : 'En attente de la première mise à jour';
+  elements.unwatchedCount.textContent = plural(totalUnwatched, 'vidéo à regarder', 'vidéos à regarder');
+
+  if (state.error && state.feed) {
+    elements.notice.hidden = false;
+    elements.notice.textContent = 'La dernière actualisation a échoué. La version précédente reste affichée.';
+  } else {
+    elements.notice.hidden = true;
+    elements.notice.textContent = '';
   }
-  return counts;
 }
 
-function personalizationScore(item, profile, savedSources) {
-  const ageHours = Math.max(0, Date.now() - itemTimestamp(item)) / 36e5;
-  const recency = 100 / (1 + ageHours / 20);
-  const status = itemState(item.id);
-  const terms = significantTerms(`${item.title} ${item.summary} ${(item.topics ?? []).join(' ')}`);
-  const topicMatches = terms.reduce((score, term) => score + Math.min(profile.get(term) ?? 0, 3), 0);
-  const sourceAffinity = savedSources.get(item.sourceId) ?? 0;
-
-  let score = recency * sourceWeight(item.sourceId);
-  score += Math.min(topicMatches * 7, 42);
-  score += Math.min(sourceAffinity * 9, 36);
-  if (!status.read) score += 12;
-  if (status.saved) score += 22;
-  if (status.read) score -= 18;
-  return score;
-}
-
-function visibleItems() {
-  const items = state.feed?.items ?? [];
-  const sourceMap = sourcesById();
-  const query = state.query.trim().toLowerCase();
-  const profile = topicProfile();
-  const savedSources = savedCountBySource();
-
-  const filtered = items.filter((item) => {
-    const status = itemState(item.id);
-    const source = sourceMap.get(item.sourceId);
-    if (status.hidden) return false;
-    if (state.sourceFilter !== 'all' && item.sourceId !== state.sourceFilter) return false;
-    if (state.view === 'videos' && item.type !== 'video') return false;
-    if (state.view === 'saved' && !status.saved) return false;
-    if (!query) return true;
-    const haystack = [item.title, item.summary, item.author, source?.title, ...(item.topics ?? [])]
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(query);
-  });
-
-  return filtered.sort((a, b) => {
-    if (state.view === 'foryou') {
-      return personalizationScore(b, profile, savedSources) - personalizationScore(a, profile, savedSources);
-    }
-    return itemTimestamp(b) - itemTimestamp(a);
-  });
-}
-
-function actionMarkup(item) {
-  const status = itemState(item.id);
-  return `
-    <div class="story-actions" aria-label="Story controls">
-      <button type="button" class="action-button save" data-action="save" data-item-id="${escapeHtml(item.id)}" aria-pressed="${status.saved}">
-        ${status.saved ? 'Saved' : 'Save'}
-      </button>
-      <button type="button" class="action-button" data-action="read" data-item-id="${escapeHtml(item.id)}" aria-pressed="${status.read}">
-        ${status.read ? 'Mark unread' : 'Mark read'}
-      </button>
-      <button type="button" class="action-button" data-action="hide" data-item-id="${escapeHtml(item.id)}">
-        Hide
-      </button>
-    </div>`;
-}
-
-function mediaMarkup(item) {
+function thumbnailMarkup(item) {
   if (!item.image) {
-    return '<div class="story-media" aria-hidden="true"><div class="media-placeholder">The Wire</div></div>';
+    return '<div class="thumbnail thumbnail-placeholder" aria-hidden="true">YouTube</div>';
   }
   return `
-    <div class="story-media">
+    <div class="thumbnail">
       <img src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+      <span class="play-badge" aria-hidden="true">▶</span>
     </div>`;
 }
 
-function storyMarkup(item, variant) {
-  const source = sourcesById().get(item.sourceId);
-  const status = itemState(item.id);
-  const typeLabel = item.type === 'video' ? 'Video' : 'Article';
-  const classes = ['story', variant, status.read ? 'is-read' : '', status.saved ? 'is-saved' : '']
-    .filter(Boolean)
-    .join(' ');
-  const titleUrl = safeUrl(item.url);
-  const sourceUrl = safeUrl(source?.url ?? '#');
-  const summary = item.summary ? `<p class="story-summary">${escapeHtml(item.summary)}</p>` : '';
-  const topics = (item.topics ?? []).slice(0, 2).map((topic) => `<span>${escapeHtml(topic)}</span>`).join('');
+function videoCardMarkup(item) {
+  const publishedAt = item.publishedAt ?? item.firstSeenAt;
+  return `
+    <a class="video-card" href="${escapeHtml(safeUrl(item.url))}" target="_blank" rel="noreferrer" data-video-link data-video-id="${escapeHtml(item.id)}">
+      ${thumbnailMarkup(item)}
+      <span class="video-info">
+        <span class="video-title">${escapeHtml(item.title)}</span>
+        <time class="video-date" datetime="${escapeHtml(publishedAt ?? '')}" title="${escapeHtml(publishedAt ? formatDateTime(new Date(publishedAt)) : '')}">${relativeTime(publishedAt)}</time>
+      </span>
+    </a>`;
+}
 
-  const body = `
-    <div class="kicker">
-      <a class="source-name" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">${escapeHtml(source?.title ?? 'Unknown source')}</a>
-      <span aria-hidden="true">/</span>
-      <span>${typeLabel}</span>
-      <span aria-hidden="true">/</span>
-      <time datetime="${escapeHtml(item.publishedAt ?? item.firstSeenAt ?? '')}">${relativeTime(item.publishedAt ?? item.firstSeenAt)}</time>
-      ${topics}
-    </div>
-    <h2 class="story-title"><a href="${escapeHtml(titleUrl)}" target="_blank" rel="noreferrer">${escapeHtml(item.title)}</a></h2>
-    ${summary}
-    <div class="byline">${escapeHtml(item.author || source?.title || '')}</div>
-    ${actionMarkup(item)}`;
+function channelMarkup(source) {
+  const videos = videosForSource(state.feed?.items ?? [], source.id);
+  const unwatched = unwatchedVideos(videos);
+  const latest = videos[0];
+  const latestLabel = latest ? relativeTime(latest.publishedAt ?? latest.firstSeenAt) : 'aucune vidéo';
+  const canReset = videos.length > 0;
+  const error = source.status === 'error'
+    ? `<div class="source-error">Impossible d’actualiser cette chaîne : ${escapeHtml(source.lastError ?? 'erreur inconnue')}</div>`
+    : '';
 
-  if (variant === 'compact') {
-    return `
-      <article class="${classes}">
-        <div class="compact-layout ${item.image ? '' : 'no-media'}">
-          <div>${body}</div>
-          ${item.image ? mediaMarkup(item) : ''}
+  const content = unwatched.length
+    ? `<div class="video-grid">${unwatched.map(videoCardMarkup).join('')}</div>`
+    : `<div class="caught-up">Aucune vidéo non visionnée pour cette chaîne.</div>`;
+
+  return `
+    <section class="channel-section" aria-labelledby="channel-${escapeHtml(source.id)}">
+      <div class="channel-header">
+        <div>
+          <h2 id="channel-${escapeHtml(source.id)}">
+            <a href="${escapeHtml(safeUrl(source.url))}" target="_blank" rel="noreferrer">${escapeHtml(source.title)}</a>
+          </h2>
+          <p>
+            ${plural(unwatched.length, 'non visionnée', 'non visionnées')}
+            · ${plural(videos.length, 'vidéo récente', 'vidéos récentes')}
+            · dernière publication ${latestLabel}
+          </p>
         </div>
-      </article>`;
-  }
-
-  return `
-    <article class="${classes}">
-      ${body}
-      ${mediaMarkup(item)}
-    </article>`;
+        <button type="button" class="reset-button" data-reset-source="${escapeHtml(source.id)}" ${canReset ? '' : 'disabled'}>
+          Reset chaîne
+        </button>
+      </div>
+      ${error}
+      ${content}
+    </section>`;
 }
 
-function emptyStateMarkup(items) {
-  if (!state.feed) return '';
-  const savedView = state.view === 'saved';
-  const query = state.query.trim();
-  const title = savedView ? 'No stories saved yet' : query ? 'Nothing matches that search' : 'The wire is quiet';
-  const copy = savedView
-    ? 'Save a story and it will appear here, ready for your next reading session.'
-    : query
-      ? 'Try a broader search or choose another section.'
-      : items.length === 0
-        ? 'No published stories were available in the latest edition build.'
-        : 'Adjust the section or filters to keep reading.';
-  return `
-    <div class="empty-state">
-      <h2>${title}</h2>
-      <p>${copy}</p>
-    </div>`;
-}
-
-function renderFeed() {
+function renderChannels() {
   if (state.error && !state.feed) {
-    elements.feedContainer.innerHTML = `
+    elements.channelsContainer.innerHTML = `
       <div class="error-state">
-        <h2>The edition could not be loaded</h2>
+        <h2>Impossible de charger les vidéos</h2>
         <p>${escapeHtml(state.error)}</p>
       </div>`;
     return;
   }
 
-  const items = visibleItems();
-  if (!items.length) {
-    elements.feedContainer.innerHTML = emptyStateMarkup(items);
-    return;
-  }
+  if (!state.feed) return;
 
-  const [lead, ...rest] = items;
-  const secondary = rest.slice(0, 2);
-  const compact = rest.slice(2);
-  elements.feedContainer.innerHTML = `
-    <div class="front-grid">
-      ${storyMarkup(lead, 'lead')}
-      <div class="secondary-stack">
-        ${secondary.map((item) => storyMarkup(item, 'secondary')).join('')}
-      </div>
-    </div>
-    <div class="headline-list">
-      ${compact.map((item) => storyMarkup(item, 'compact')).join('')}
-    </div>`;
-}
-
-function renderSources() {
-  const sources = state.feed?.sources ?? [];
+  const sources = state.feed.sources ?? [];
   if (!sources.length) {
-    elements.sourcesList.innerHTML = '<li class="source-item">No sources are configured yet.</li>';
+    elements.channelsContainer.innerHTML = `
+      <div class="empty-state">
+        <h2>Aucune chaîne configurée</h2>
+        <p>Ajoutez une chaîne YouTube dans <code>sources.config.json</code>, puis attendez la prochaine publication du site.</p>
+      </div>`;
     return;
   }
 
-  elements.sourcesList.innerHTML = sources
-    .map((source) => {
-      const weight = String(sourceWeight(source.id));
-      return `
-        <li class="source-item">
-          <div class="source-heading">
-            <div>
-              <a class="source-title" href="${escapeHtml(safeUrl(source.url))}" target="_blank" rel="noreferrer">${escapeHtml(source.title)}</a>
-              <span class="source-kind">${escapeHtml(source.kind)} wire</span>
-            </div>
-            <span class="source-count">${source.itemCount} stories</span>
-          </div>
-          <div class="source-controls">
-            <label class="weight-select">Priority
-              <select data-source-weight="${escapeHtml(source.id)}" aria-label="Priority for ${escapeHtml(source.title)}">
-                <option value="1.5" ${weight === '1.5' ? 'selected' : ''}>High</option>
-                <option value="1" ${weight === '1' ? 'selected' : ''}>Standard</option>
-                <option value="0.45" ${weight === '0.45' ? 'selected' : ''}>Quiet</option>
-              </select>
-            </label>
-          </div>
-          ${source.status === 'error' ? `<div class="source-error">${escapeHtml(source.lastError ?? 'Refresh failed')}</div>` : ''}
-        </li>`;
-    })
-    .join('');
+  elements.channelsContainer.innerHTML = sources.map(channelMarkup).join('');
 }
 
-function renderMeta() {
-  const meta = state.feed?.meta;
-  const generatedAt = meta?.generatedAt ? new Date(meta.generatedAt) : null;
-  elements.currentDate.textContent = formatEditionDate();
-  elements.updateLine.textContent = generatedAt
-    ? `Updated ${formatClock(generatedAt)}`
-    : state.reloading
-      ? 'Checking the wires'
-      : 'Edition pending';
-
-  const failedSources = (state.feed?.sources ?? []).filter((source) => source.status === 'error');
-  if (failedSources.length) {
-    elements.notice.hidden = false;
-    elements.notice.textContent = `${failedSources.length} source${failedSources.length === 1 ? '' : 's'} could not be refreshed in the latest edition build.`;
-  } else {
-    elements.notice.hidden = true;
-    elements.notice.textContent = '';
+function renderUndo() {
+  if (!state.undo) {
+    elements.undoToast.hidden = true;
+    return;
   }
-
-  const count = visibleItems().length;
-  const viewLabel = {
-    foryou: 'For you',
-    latest: 'Latest',
-    videos: 'Videos',
-    saved: 'Saved'
-  }[state.view];
-  elements.feedMeta.innerHTML = `
-    <span>${viewLabel} · ${count} stor${count === 1 ? 'y' : 'ies'}</span>
-    <span>${generatedAt ? `Edition built ${relativeTime(meta.generatedAt)}` : 'Preparing first edition'}</span>
-    ${state.view === 'foryou' ? '<span>Ranked by recency, saves, reads, and source priority</span>' : ''}`;
-}
-
-function renderNavigation() {
-  document.querySelectorAll('[data-view]').forEach((button) => {
-    const active = button.dataset.view === state.view;
-    button.setAttribute('aria-current', active ? 'true' : 'false');
-  });
-}
-
-function populateSourceFilter() {
-  const sources = state.feed?.sources ?? [];
-  const signature = sources.map((source) => `${source.id}:${source.title}`).join('|');
-  if (elements.sourceFilter.dataset.signature === signature) return;
-  elements.sourceFilter.dataset.signature = signature;
-  const current = state.sourceFilter;
-  elements.sourceFilter.innerHTML = `
-    <option value="all">All sources</option>
-    ${sources.map((source) => `<option value="${escapeHtml(source.id)}">${escapeHtml(source.title)}</option>`).join('')}`;
-  elements.sourceFilter.value = sources.some((source) => source.id === current) ? current : 'all';
-  state.sourceFilter = elements.sourceFilter.value;
+  const item = allVideos().find((video) => video.id === state.undo.itemId);
+  elements.undoText.textContent = item ? `« ${item.title} » est marquée comme visionnée.` : 'Vidéo marquée comme visionnée.';
+  elements.undoToast.hidden = false;
 }
 
 function render() {
-  populateSourceFilter();
-  renderNavigation();
-  renderSources();
+  elements.editConfigLink.href = EDIT_CONFIG_URL;
   renderMeta();
-  renderFeed();
+  renderChannels();
+  renderUndo();
+}
+
+function clearUndo() {
+  if (state.undoTimer) clearTimeout(state.undoTimer);
+  state.undoTimer = null;
+  state.undo = null;
+}
+
+function markWatched(itemId) {
+  const previous = state.watched[itemId] ?? null;
+  state.watched[itemId] = new Date().toISOString();
+  saveWatched();
+
+  clearUndo();
+  state.undo = { itemId, previous };
+  state.undoTimer = setTimeout(() => {
+    state.undo = null;
+    state.undoTimer = null;
+    renderUndo();
+  }, 6500);
+  render();
+}
+
+function undoMarkWatched() {
+  if (!state.undo) return;
+  const { itemId, previous } = state.undo;
+  if (previous === null) delete state.watched[itemId];
+  else state.watched[itemId] = previous;
+  saveWatched();
+  clearUndo();
+  render();
+}
+
+function resetSources(sourceIds) {
+  clearUndo();
+  state.watched = applyResetToWatched(state.watched, state.feed?.items ?? [], sourceIds, new Date().toISOString());
+  saveWatched();
+  render();
+}
+
+function confirmAndReset(sourceId = null) {
+  if (!state.feed) return;
+  const sourceIds = sourceId ? [sourceId] : (state.feed.sources ?? []).map((source) => source.id);
+  const source = sourceId ? (state.feed.sources ?? []).find((entry) => entry.id === sourceId) : null;
+  const message = source
+    ? `Ne garder que la dernière vidéo de ${source.title} et marquer toutes les autres comme visionnées ?`
+    : 'Ne garder que la dernière vidéo de chaque chaîne et marquer toutes les autres comme visionnées ?';
+  if (window.confirm(message)) resetSources(sourceIds);
 }
 
 async function loadFeed() {
-  state.reloading = true;
-  elements.reloadFeed.disabled = true;
-  elements.reloadFeed.textContent = 'Checking…';
+  setReloading(true);
   try {
     const response = await fetch(`${DATA_URL}?edition=${Date.now()}`, { cache: 'no-store' });
-    if (!response.ok) throw new Error(`HTTP ${response.status} while loading the latest edition`);
+    if (!response.ok) throw new Error(`HTTP ${response.status} pendant le chargement des vidéos`);
     state.feed = await response.json();
     state.error = null;
   } catch (error) {
-    state.error = error instanceof Error ? error.message : 'Unable to load the latest edition';
+    state.error = error instanceof Error ? error.message : 'Impossible de charger les vidéos';
   } finally {
-    state.reloading = false;
-    elements.reloadFeed.disabled = false;
-    elements.reloadFeed.textContent = 'Check for a new edition';
+    setReloading(false);
     render();
   }
 }
 
 function setupEvents() {
-  document.querySelectorAll('[data-view]').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.view = button.dataset.view;
-      render();
-    });
-  });
-
-  elements.searchInput.addEventListener('input', () => {
-    state.query = elements.searchInput.value;
-    render();
-  });
-
-  elements.sourceFilter.addEventListener('change', () => {
-    state.sourceFilter = elements.sourceFilter.value;
-    render();
-  });
-
-  elements.reloadFeed.addEventListener('click', loadFeed);
+  elements.refreshButton.addEventListener('click', loadFeed);
+  elements.resetAllButton.addEventListener('click', () => confirmAndReset());
+  elements.undoButton.addEventListener('click', undoMarkWatched);
 
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-action]');
-    if (!button) return;
-    const itemId = button.dataset.itemId;
-    const status = itemState(itemId);
-    if (button.dataset.action === 'save') updateItemState(itemId, { saved: !status.saved });
-    if (button.dataset.action === 'read') updateItemState(itemId, { read: !status.read });
-    if (button.dataset.action === 'hide') updateItemState(itemId, { hidden: true });
-  });
+    const videoLink = event.target.closest('[data-video-link]');
+    if (videoLink) {
+      event.preventDefault();
+      window.open(videoLink.href, '_blank', 'noopener,noreferrer');
+      markWatched(videoLink.dataset.videoId);
+      return;
+    }
 
-  document.addEventListener('change', (event) => {
-    const select = event.target.closest('[data-source-weight]');
-    if (!select) return;
-    state.prefs.sourceWeights[select.dataset.sourceWeight] = Number(select.value);
-    savePreferences();
-    render();
+    const resetButton = event.target.closest('[data-reset-source]');
+    if (resetButton) confirmAndReset(resetButton.dataset.resetSource);
   });
 }
 
