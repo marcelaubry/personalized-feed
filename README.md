@@ -18,7 +18,7 @@ Le site est publié sur GitHub Pages à <https://marcelaubry.github.io/personali
 7. Le bouton **×** de chaque vidéo la marque manuellement comme visionnée et la retire de la file d’attente.
 8. Un bouton **Reset** ne conserve que la vidéo la plus récente de cette chaîne; **Reset global** fait la même chose pour toutes les chaînes affichées.
 
-Chaque chaîne affiche d’abord quatre vidéos (une sur petit écran) pour garder la page compacte; le bouton **+ N autres** déplie sa file complète.
+Chaque chaîne affiche d’abord quatre vidéos (une sur petit écran) pour garder la page compacte; une chaîne qui vient d’être ajoutée affiche ses 10 dernières vidéos. Le bouton **+ N autres** déplie sa file complète.
 
 L’état « cliqué », l’état « visionné » et les modifications de la liste de chaînes sont stockés dans `localStorage`: ils restent locaux au navigateur et n’exigent ni compte ni serveur. Les flux publics YouTube ne fournissent que les vidéos récentes de chaque chaîne (habituellement les 15 dernières), ce qui correspond à l’objectif de suivi des nouveautés.
 
