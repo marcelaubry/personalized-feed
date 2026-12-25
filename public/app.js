@@ -3,6 +3,7 @@ import { applyResetToWatched, sortVideosNewestFirst, videosForSource } from './t
 const DATA_URL = './data/feed.json';
 const STORAGE_KEY = 'youtube-unwatched-tracker-v1';
 const REFRESH_MS = 5 * 60 * 1000;
+const UNDO_TOAST_MS = 20 * 1000;
 const EDIT_CONFIG_URL = 'https://github.com/marcelaubry/personalized-feed/edit/main/sources.config.json';
 
 const elements = {
@@ -176,7 +177,7 @@ function channelMarkup(source) {
             <a href="${escapeHtml(safeUrl(source.url))}" target="_blank" rel="noreferrer">${escapeHtml(source.title)}</a>
           </h2>
           <p>
-            ${plural(unwatched.length, 'non visionnée', 'non visionnées')}
+            ${plural(unwatched.length, 'vidéo non visionnée', 'vidéos non visionnées')}
             · ${plural(videos.length, 'vidéo récente', 'vidéos récentes')}
             · dernière publication ${latestLabel}
           </p>
@@ -249,7 +250,7 @@ function markWatched(itemId) {
     state.undo = null;
     state.undoTimer = null;
     renderUndo();
-  }, 6500);
+  }, UNDO_TOAST_MS);
   render();
 }
 
