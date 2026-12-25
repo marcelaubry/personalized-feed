@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A personalized editorial feed generated from the publications and channels you choose.",
+  "description": "A static YouTube unwatched video tracker for the channels you choose.",
   "scripts": {
     "build": "node scripts/build-feed.mjs",
     "preview": "node scripts/serve-dist.mjs",

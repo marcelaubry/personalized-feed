@@ -2,12 +2,12 @@
   "refreshIntervalMinutes": 20,
   "sources": [
     {
-      "title": "Sean Foo",
+      "title": "Sean Foo Gold",
       "url": "https://www.youtube.com/@SeanFooGold"
     },
     {
-      "title": "The Duran",
-      "url": "https://www.youtube.com/@TheDuran"
+      "title": "Science étonnante",
+      "url": "https://www.youtube.com/@ScienceEtonnante"
     }
   ]
 }
