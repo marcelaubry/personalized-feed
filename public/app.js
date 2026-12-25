@@ -1,6 +1,9 @@
 import {
   applyResetToWatched,
   mergeVideoItems,
+  moveToBottomOfCategory,
+  orderSourcesBy,
+  sortIdsByCount,
   sortVideosNewestFirst,
   videoDisplayLimit,
   videosForSource
@@ -41,6 +44,7 @@ const elements = {
   unwatchedCount: document.querySelector('#unwatched-count'),
   refreshButton: document.querySelector('#refresh-feed'),
   resetAllButton: document.querySelector('#reset-all'),
+  sortButton: document.querySelector('#sort-channels'),
   addChannelForm: document.querySelector('#add-channel-form'),
   addChannelInput: document.querySelector('#add-channel-input'),
   addChannelButton: document.querySelector('#add-channel-button'),
@@ -97,10 +101,13 @@ function loadPersistedState() {
         : [],
       newlyAddedSourceIds: Array.isArray(parsed.newlyAddedSourceIds)
         ? parsed.newlyAddedSourceIds.filter((id) => typeof id === 'string')
+        : [],
+      sourceOrder: Array.isArray(parsed.sourceOrder)
+        ? parsed.sourceOrder.filter((id) => typeof id === 'string')
         : []
     };
   } catch {
-    return { watched: {}, clicked: {}, hiddenSourceIds: [], customSources: [], newlyAddedSourceIds: [] };
+    return { watched: {}, clicked: {}, hiddenSourceIds: [], customSources: [], newlyAddedSourceIds: [], sourceOrder: [] };
   }
 }
 
@@ -116,6 +123,7 @@ const state = {
   customSources: persisted.customSources,
   expandedSources: new Set(),
   newlyAddedSources: new Set(persisted.newlyAddedSourceIds),
+  sourceOrder: persisted.sourceOrder,
   addingSource: false,
   undo: null,
   undoTimer: null,
@@ -133,7 +141,8 @@ function savePreferences() {
         clicked: state.clicked,
         hiddenSourceIds: [...state.hiddenSourceIds],
         customSources: state.customSources,
-        newlyAddedSourceIds: [...state.newlyAddedSources]
+        newlyAddedSourceIds: [...state.newlyAddedSources],
+        sourceOrder: state.sourceOrder
       })
     );
   } catch {
@@ -203,7 +212,41 @@ function visibleSources() {
     .filter((source) => !state.hiddenSourceIds.has(source.id))
     .map((source) => ({ ...source, custom: false }));
   const customSources = state.customSources.map((source) => ({ ...source, custom: true }));
-  return [...builtInSources, ...customSources];
+  return orderSourcesBy([...builtInSources, ...customSources], state.sourceOrder);
+}
+
+function sourceDisplayLimit(source) {
+  return videoDisplayLimit({
+    expanded: state.expandedSources.has(source.id),
+    newlyAdded: state.newlyAddedSources.has(source.id),
+    compactLimit: compactViewport.matches ? MOBILE_COMPACT_VIDEO_LIMIT : COMPACT_VIDEO_LIMIT,
+    newlyAddedLimit: NEW_CHANNEL_VIDEO_LIMIT
+  });
+}
+
+function displayedVideoCount(source) {
+  return Math.min(unwatchedVideos(itemsForSource(source)).length, sourceDisplayLimit(source));
+}
+
+function displayedCountsById(sources) {
+  return new Map(sources.map((source) => [source.id, displayedVideoCount(source)]));
+}
+
+function saveSourceOrder(visibleIds) {
+  const visible = new Set(visibleIds);
+  state.sourceOrder = [...visibleIds, ...state.sourceOrder.filter((id) => !visible.has(id))];
+  savePreferences();
+  render();
+}
+
+function sortChannels() {
+  const sources = visibleSources();
+  saveSourceOrder(sortIdsByCount(sources.map((source) => source.id), displayedCountsById(sources)));
+}
+
+function moveSourceToBottom(sourceId) {
+  const sources = visibleSources();
+  saveSourceOrder(moveToBottomOfCategory(sources.map((source) => source.id), sourceId, displayedCountsById(sources)));
 }
 
 function allVisibleVideos() {
@@ -295,12 +338,7 @@ function channelVideosMarkup(source, unwatched) {
   }
 
   const expanded = state.expandedSources.has(source.id);
-  const limit = videoDisplayLimit({
-    expanded,
-    newlyAdded: state.newlyAddedSources.has(source.id),
-    compactLimit: compactViewport.matches ? MOBILE_COMPACT_VIDEO_LIMIT : COMPACT_VIDEO_LIMIT,
-    newlyAddedLimit: NEW_CHANNEL_VIDEO_LIMIT
-  });
+  const limit = sourceDisplayLimit(source);
   const visible = unwatched.slice(0, limit);
   const hiddenCount = unwatched.length - visible.length;
   const toggle = hiddenCount > 0 || expanded
@@ -333,6 +371,7 @@ function channelMarkup(source) {
           <p>${plural(unwatched.length, 'vidéo non visionnée', 'vidéos non visionnées')} · dernière publication ${latestLabel}</p>
         </div>
         <div class="channel-actions">
+          <button type="button" class="channel-move" data-move-source="${escapeHtml(source.id)}" aria-label="Déplacer ${title} en bas de sa catégorie" title="Déplacer en bas de sa catégorie (même nombre de vidéos affichées)">↓</button>
           <button type="button" class="reset-button" data-reset-source="${escapeHtml(source.id)}" ${canReset ? '' : 'disabled'}>
             Reset
           </button>
@@ -891,6 +930,7 @@ async function loadFeed({ forceCustomRefresh = false } = {}) {
 function setupEvents() {
   elements.refreshButton.addEventListener('click', () => loadFeed({ forceCustomRefresh: true }));
   elements.resetAllButton.addEventListener('click', () => confirmAndReset());
+  elements.sortButton.addEventListener('click', sortChannels);
   elements.undoButton.addEventListener('click', undoLastAction);
   elements.addChannelForm.addEventListener('submit', addChannel);
   elements.addChannelInput.addEventListener('input', () => setAddChannelError());
@@ -915,6 +955,12 @@ function setupEvents() {
     const resetButton = event.target.closest('[data-reset-source]');
     if (resetButton) {
       confirmAndReset(resetButton.dataset.resetSource);
+      return;
+    }
+
+    const moveButton = event.target.closest('[data-move-source]');
+    if (moveButton) {
+      moveSourceToBottom(moveButton.dataset.moveSource);
       return;
     }
 

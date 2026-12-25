@@ -51,3 +51,37 @@ export function mergeVideoItems(existingItems, incomingItems, limit = 15) {
   }
   return sortVideosNewestFirst([...merged.values()].filter((item) => item.type === 'video')).slice(0, limit);
 }
+
+export function orderSourcesBy(sources, order) {
+  const rank = new Map((order ?? []).map((id, index) => [id, index]));
+  return sources
+    .map((source, index) => ({ source, index }))
+    .sort((a, b) => {
+      const rankA = rank.has(a.source.id) ? rank.get(a.source.id) : Infinity;
+      const rankB = rank.has(b.source.id) ? rank.get(b.source.id) : Infinity;
+      if (rankA !== rankB) return rankA - rankB;
+      return a.index - b.index;
+    })
+    .map(({ source }) => source);
+}
+
+export function sortIdsByCount(ids, countById) {
+  return ids
+    .map((id, index) => ({ id, index, count: countById.get(id) ?? 0 }))
+    .sort((a, b) => a.count - b.count || a.index - b.index)
+    .map(({ id }) => id);
+}
+
+export function moveToBottomOfCategory(ids, id, countById) {
+  const from = ids.indexOf(id);
+  if (from < 0) return [...ids];
+  const count = countById.get(id) ?? 0;
+  const rest = ids.filter((entry) => entry !== id);
+  let lastSameCount = -1;
+  rest.forEach((entry, index) => {
+    if ((countById.get(entry) ?? 0) === count) lastSameCount = index;
+  });
+  const insertAt = lastSameCount >= 0 && lastSameCount >= from ? lastSameCount + 1 : from;
+  rest.splice(insertAt, 0, id);
+  return rest;
+}
