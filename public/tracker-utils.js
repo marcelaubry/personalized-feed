@@ -10,6 +10,11 @@ export function videosForSource(items, sourceId) {
   return sortVideosNewestFirst(items.filter((item) => item.sourceId === sourceId && item.type === 'video'));
 }
 
+export function videoDisplayLimit({ expanded, newlyAdded, compactLimit, newlyAddedLimit }) {
+  if (expanded) return Infinity;
+  return newlyAdded ? Math.max(compactLimit, newlyAddedLimit) : compactLimit;
+}
+
 export function applyResetToWatched(watched, items, sourceIds, watchedAt) {
   const next = { ...watched };
   for (const sourceId of sourceIds) {

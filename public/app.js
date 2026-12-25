@@ -1,4 +1,10 @@
-import { applyResetToWatched, mergeVideoItems, sortVideosNewestFirst, videosForSource } from './tracker-utils.js';
+import {
+  applyResetToWatched,
+  mergeVideoItems,
+  sortVideosNewestFirst,
+  videoDisplayLimit,
+  videosForSource
+} from './tracker-utils.js';
 import {
   channelIdFromPipedUrl,
   channelIdFromYouTubeUrl,
@@ -16,6 +22,7 @@ const REFRESH_MS = 5 * 60 * 1000;
 const CUSTOM_SOURCE_REFRESH_MS = 15 * 60 * 1000;
 const COMPACT_VIDEO_LIMIT = 4;
 const MOBILE_COMPACT_VIDEO_LIMIT = 1;
+const NEW_CHANNEL_VIDEO_LIMIT = 10;
 const UNDO_TOAST_MS = 20 * 1000;
 const compactViewport = window.matchMedia('(max-width: 760px)');
 const RSS2JSON_API_URL = 'https://api.rss2json.com/v1/api.json';
@@ -105,6 +112,7 @@ const state = {
   hiddenSourceIds: new Set(persisted.hiddenSourceIds),
   customSources: persisted.customSources,
   expandedSources: new Set(),
+  newlyAddedSources: new Set(),
   addingSource: false,
   undo: null,
   undoTimer: null,
@@ -283,8 +291,13 @@ function channelVideosMarkup(source, unwatched) {
   }
 
   const expanded = state.expandedSources.has(source.id);
-  const compactLimit = compactViewport.matches ? MOBILE_COMPACT_VIDEO_LIMIT : COMPACT_VIDEO_LIMIT;
-  const visible = expanded ? unwatched : unwatched.slice(0, compactLimit);
+  const limit = videoDisplayLimit({
+    expanded,
+    newlyAdded: state.newlyAddedSources.has(source.id),
+    compactLimit: compactViewport.matches ? MOBILE_COMPACT_VIDEO_LIMIT : COMPACT_VIDEO_LIMIT,
+    newlyAddedLimit: NEW_CHANNEL_VIDEO_LIMIT
+  });
+  const visible = unwatched.slice(0, limit);
   const hiddenCount = unwatched.length - visible.length;
   const toggle = hiddenCount > 0 || expanded
     ? `<button type="button" class="expand-button" data-toggle-source="${escapeHtml(source.id)}">
@@ -443,6 +456,7 @@ function removeSource(sourceId) {
   }
 
   state.expandedSources.delete(sourceId);
+  state.newlyAddedSources.delete(sourceId);
   savePreferences();
   setUndo(action);
   render();
@@ -737,6 +751,7 @@ async function buildCustomSource(input) {
   if (builtInDuplicate) {
     if (state.hiddenSourceIds.has(builtInDuplicate.id)) {
       state.hiddenSourceIds.delete(builtInDuplicate.id);
+      state.newlyAddedSources.add(builtInDuplicate.id);
       savePreferences();
       return null;
     }
@@ -786,7 +801,10 @@ async function addChannel(event) {
   setAddChannelError();
   try {
     const source = await buildCustomSource(input);
-    if (source) state.customSources.push(source);
+    if (source) {
+      state.customSources.push(source);
+      state.newlyAddedSources.add(source.id);
+    }
     savePreferences();
     elements.addChannelInput.value = '';
     render();

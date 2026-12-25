@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyResetToWatched, mergeVideoItems, videosForSource } from '../public/tracker-utils.js';
+import { applyResetToWatched, mergeVideoItems, videoDisplayLimit, videosForSource } from '../public/tracker-utils.js';
 
 const items = [
   {
@@ -86,4 +86,12 @@ test('mergeVideoItems deduplicates, preserves backlog and sorts newest first', (
   );
   assert.equal(preserved[0].publishedAt, '2026-12-25T15:00:00.000Z');
   assert.equal(preserved[0].firstSeenAt, '2026-12-25T15:05:00.000Z');
+});
+
+test('videoDisplayLimit shows ten videos for a newly added channel', () => {
+  const limits = { compactLimit: 4, newlyAddedLimit: 10 };
+  assert.equal(videoDisplayLimit({ ...limits, expanded: false, newlyAdded: false }), 4);
+  assert.equal(videoDisplayLimit({ ...limits, expanded: false, newlyAdded: true }), 10);
+  assert.equal(videoDisplayLimit({ ...limits, compactLimit: 1, expanded: false, newlyAdded: true }), 10);
+  assert.equal(videoDisplayLimit({ ...limits, expanded: true, newlyAdded: false }), Infinity);
 });
