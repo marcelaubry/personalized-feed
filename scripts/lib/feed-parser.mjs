@@ -39,19 +39,38 @@ export function cleanText(value = '') {
   return stripHtml(value).replace(/\s+/g, ' ').trim();
 }
 
+function trimSentenceFragment(value) {
+  return value
+    .replace(/(?:\s+(?:a|an|and|as|at|but|by|for|from|her|his|in|into|its|of|on|or|the|their|to|toward|towards|while|with|without))+$/i, '')
+    .replace(/[\s,.;:!?—-]+$/, '');
+}
+
 export function truncateText(value = '', maxLength = 280) {
   const clean = cleanText(value);
   if (clean.length <= maxLength) return clean;
-  return `${clean.slice(0, maxLength - 1).replace(/[\s,.;:!?-]+$/, '')}…`;
+
+  const excerpt = clean.slice(0, maxLength - 1);
+  const sentenceEnds = [...excerpt.matchAll(/[.!?]["'”’)]?(?=\s|$)/g)].map((match) => match.index + match[0].length);
+  const sentenceEnd = Math.max(-1, ...sentenceEnds);
+  if (sentenceEnd >= maxLength * 0.45) return excerpt.slice(0, sentenceEnd);
+
+  const clauseEnd = Math.max(excerpt.lastIndexOf(', '), excerpt.lastIndexOf('; '), excerpt.lastIndexOf(' — '));
+  if (clauseEnd >= maxLength * 0.65) {
+    return `${trimSentenceFragment(excerpt.slice(0, clauseEnd))}…`;
+  }
+
+  const wordEnd = excerpt.lastIndexOf(' ');
+  const clipped = trimSentenceFragment(wordEnd > maxLength * 0.55 ? excerpt.slice(0, wordEnd) : excerpt);
+  return `${clipped}…`;
 }
 
-function cleanSummaryText(value = '', maxLength = 320) {
+function cleanSummaryText(value = '', maxLength = 280) {
   const withLineBreaks = String(value)
     .replace(/<br\s*\/?\s*>/gi, '\n')
     .replace(/<\/(p|div|li)>/gi, '\n')
     .replace(/<[^>]*>/g, ' ');
   const decoded = decodeHtmlEntities(withLineBreaks);
-  const promotionalPattern = /(affiliate|bit\.ly|buy gold|buy silver|checkout|discount|follow me|follow us|join me|limited to the|linktree|merch|patreon|paypal|promo code|shop now|sign up|sponsor|subscribe|use the code)/i;
+  const promotionalPattern = /(affiliate|bit\.ly|buy gold|buy silver|checkout|commission|discount|disclaimer|educational purposes|entertainment purposes|financial advisor|follow me|follow us|helpful videos|investment advice|join me|learn how to buy|limited to the|linktree|merch|not constitute|patreon|paypal|physical gold|physical silver|promo code|shop now|sign up|sponsor|subscribe|use the code)/i;
   const lines = decoded
     .split(/\n+/)
     .map((line) =>
@@ -62,7 +81,7 @@ function cleanSummaryText(value = '', maxLength = 320) {
         .trim()
     )
     .filter(Boolean);
-  const editorialLines = lines.filter((line) => !promotionalPattern.test(line) && line.length >= 24);
+  const editorialLines = lines.filter((line) => !promotionalPattern.test(line) && !/^[-*•]/.test(line) && line.length >= 24);
   const summary = editorialLines.length
     ? editorialLines.join(' ')
     : lines.join(' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\p{Extended_Pictographic}/gu, ' ');
@@ -193,7 +212,7 @@ function normalizeItem(rawItem, { feedUrl, feedTitle, kind }) {
     feedTitle
   );
   const summarySource = rawItem.encoded ?? rawItem.content ?? rawItem.description ?? rawItem.summary ?? rawItem.group?.description ?? '';
-  const summary = cleanSummaryText(nodeText(summarySource), 320);
+  const summary = cleanSummaryText(nodeText(summarySource), 280);
   const imageMatch = scanImage(rawItem);
   const image = imageMatch.url ? absoluteUrl(imageMatch.url, feedUrl) : '';
   const topics = asArray(rawItem.category)

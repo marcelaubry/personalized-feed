@@ -66,6 +66,45 @@ function itemState(itemId) {
   return state.prefs.itemStates[itemId] ?? { read: false, saved: false, hidden: false };
 }
 
+const preservedAcronyms = new Set([
+  'ASEAN', 'BRICS', 'CETA', 'FIFA', 'GDPR', 'HIPAA', 'NAFTA', 'NASA', 'NATO', 'NCAA', 'NORAD',
+  'OPEC', 'UEFA', 'UNESCO', 'WADA'
+]);
+
+function editorialTitle(value = '') {
+  return String(value).replace(/\b[A-Z]{4,}(?:['’]S)?\b/g, (word) => {
+    const suffix = /(['’]S)$/.exec(word)?.[1] ?? '';
+    const base = suffix ? word.slice(0, -suffix.length) : word;
+    if (preservedAcronyms.has(base)) return word;
+    return `${base[0]}${base.slice(1).toLowerCase()}${suffix.toLowerCase()}`;
+  });
+}
+
+function trimSentenceFragment(value) {
+  return value
+    .replace(/(?:\s+(?:a|an|and|as|at|but|by|for|from|her|his|in|into|its|of|on|or|the|their|to|toward|towards|while|with|without))+$/i, '')
+    .replace(/[\s,.;:!?—-]+$/, '');
+}
+
+function teaserText(value = '', maxLength) {
+  const clean = String(value).replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+
+  const excerpt = clean.slice(0, maxLength - 1);
+  const sentenceEnds = [...excerpt.matchAll(/[.!?]["'”’)]?(?=\s|$)/g)].map((match) => match.index + match[0].length);
+  const sentenceEnd = Math.max(-1, ...sentenceEnds);
+  if (sentenceEnd >= maxLength * 0.5) return excerpt.slice(0, sentenceEnd);
+
+  const clauseEnd = Math.max(excerpt.lastIndexOf(', '), excerpt.lastIndexOf('; '), excerpt.lastIndexOf(' — '));
+  if (clauseEnd >= maxLength * 0.45) {
+    return `${trimSentenceFragment(excerpt.slice(0, clauseEnd))}…`;
+  }
+
+  const wordEnd = excerpt.lastIndexOf(' ');
+  const clipped = trimSentenceFragment(wordEnd > maxLength * 0.55 ? excerpt.slice(0, wordEnd) : excerpt);
+  return `${clipped}…`;
+}
+
 function updateItemState(itemId, patch) {
   state.prefs.itemStates[itemId] = { ...itemState(itemId), ...patch };
   savePreferences();
@@ -211,13 +250,15 @@ function actionMarkup(item) {
     </div>`;
 }
 
-function mediaMarkup(item) {
+function mediaMarkup(item, variant) {
   if (!item.image) {
     return '<div class="story-media" aria-hidden="true"><div class="media-placeholder">The Wire</div></div>';
   }
+  const loading = variant === 'lead' ? 'eager' : 'lazy';
+  const fetchPriority = variant === 'lead' ? ' fetchpriority="high"' : '';
   return `
     <div class="story-media">
-      <img src="${escapeHtml(safeUrl(item.image))}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+      <img src="${escapeHtml(safeUrl(item.image))}" alt="" loading="${loading}"${fetchPriority} referrerpolicy="no-referrer" />
     </div>`;
 }
 
@@ -230,7 +271,9 @@ function storyMarkup(item, variant) {
     .join(' ');
   const titleUrl = safeUrl(item.url);
   const sourceUrl = safeUrl(source?.url ?? '#');
-  const summary = item.summary ? `<p class="story-summary">${escapeHtml(item.summary)}</p>` : '';
+  const teaserLength = variant === 'secondary' ? 105 : 140;
+  const teaser = variant === 'lead' ? item.summary : teaserText(item.summary, teaserLength);
+  const summary = teaser ? `<p class="story-summary">${escapeHtml(teaser)}</p>` : '';
   const topics = (item.topics ?? []).slice(0, 2).map((topic) => `<span>${escapeHtml(topic)}</span>`).join('');
 
   const body = `
@@ -242,17 +285,16 @@ function storyMarkup(item, variant) {
       <time datetime="${escapeHtml(item.publishedAt ?? item.firstSeenAt ?? '')}">${relativeTime(item.publishedAt ?? item.firstSeenAt)}</time>
       ${topics}
     </div>
-    <h2 class="story-title"><a href="${escapeHtml(titleUrl)}" target="_blank" rel="noreferrer">${escapeHtml(item.title)}</a></h2>
+    <h2 class="story-title"><a href="${escapeHtml(titleUrl)}" target="_blank" rel="noreferrer">${escapeHtml(editorialTitle(item.title))}</a></h2>
     ${summary}
-    <div class="byline">${escapeHtml(item.author || source?.title || '')}</div>
-    ${actionMarkup(item)}`;
+    <div class="byline">${escapeHtml(item.author || source?.title || '')}</div>`;
 
   if (variant === 'compact') {
     return `
       <article class="${classes}">
         <div class="compact-layout ${item.image ? '' : 'no-media'}">
-          <div>${body}</div>
-          ${item.image ? mediaMarkup(item) : ''}
+          <div>${body}${actionMarkup(item)}</div>
+          ${item.image ? mediaMarkup(item, variant) : ''}
         </div>
       </article>`;
   }
@@ -260,7 +302,8 @@ function storyMarkup(item, variant) {
   return `
     <article class="${classes}">
       ${body}
-      ${mediaMarkup(item)}
+      ${mediaMarkup(item, variant)}
+      ${actionMarkup(item)}
     </article>`;
 }
 
@@ -377,7 +420,7 @@ function renderMeta() {
   elements.feedMeta.innerHTML = `
     <span>${viewLabel} · ${count} stor${count === 1 ? 'y' : 'ies'}</span>
     <span>${generatedAt ? `Edition built ${relativeTime(meta.generatedAt)}` : 'Preparing first edition'}</span>
-    ${state.view === 'foryou' ? '<span>Ranked by recency, saves, reads, and source priority</span>' : ''}`;
+    ${state.view === 'foryou' ? '<span class="ranking-note">Ranked by recency, saves, reads, and source priority</span>' : ''}`;
 }
 
 function renderNavigation() {

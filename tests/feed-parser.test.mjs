@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseFeed } from '../scripts/lib/feed-parser.mjs';
+import { parseFeed, truncateText } from '../scripts/lib/feed-parser.mjs';
 
 const atomFixture = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
@@ -62,4 +62,42 @@ test('parses RSS article feeds', () => {
   assert.equal(item.image, 'https://example.com/image.jpg');
   assert.deepEqual(item.topics, ['Politics']);
   assert.equal(item.summary, 'The council approved the measure after debate.');
+});
+
+test('removes promotional video description tails', () => {
+  const promotionalFixture = atomFixture.replace(
+    'A detailed &lt;b&gt;description&lt;/b&gt; of the video.',
+    `📍Buy Gold & Silver At A Discount: https://bit.ly/example
+
+Japan just revealed a bombshell budget, however, it comes with a big warning for the global bond market. Meanwhile, Europe is facing a massive gas crisis and the big winner will be the United States.
+
+Follow me on X here: https://twitter.com/example
+
+Helpful videos for gold investing:
+- Start With Silver Or Go Straight For Gold?: https://youtu.be/example
+
+Please note: I will earn a small commission from affiliate links.`
+  );
+  const feed = parseFeed(promotionalFixture, 'https://www.youtube.com/feeds/videos.xml?channel_id=UCexample');
+  assert.equal(
+    feed.items[0].summary,
+    'Japan just revealed a bombshell budget, however, it comes with a big warning for the global bond market. Meanwhile, Europe is facing a massive gas crisis and the big winner will be the United States.'
+  );
+});
+
+test('truncates at a sentence or word boundary instead of mid-word', () => {
+  assert.equal(
+    truncateText('The first sentence is complete. The second sentence continues far beyond the limit.', 52),
+    'The first sentence is complete.'
+  );
+  assert.equal(
+    truncateText('A long summary, with several clauses, continues through additional detail before ending', 45),
+    'A long summary, with several clauses…'
+  );
+  const truncated = truncateText('A long summary without sentence punctuation keeps going through several complete words before stopping', 48);
+  assert.equal(truncated, 'A long summary without sentence punctuation…');
+  assert.equal(
+    truncateText('Troops concentrated in Kramatorsk to his surprise continued moving forward', 41),
+    'Troops concentrated in Kramatorsk…'
+  );
 });

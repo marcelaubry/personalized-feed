@@ -110,19 +110,19 @@ img {
 
 .masthead h1 {
   font-family: var(--serif);
-  font-size: clamp(2.7rem, 8vw, 6.4rem);
+  font-size: clamp(2.55rem, 6.5vw, 5.35rem);
   font-weight: 700;
   letter-spacing: -0.055em;
   line-height: 0.95;
-  margin: clamp(22px, 5vw, 48px) 0 8px;
+  margin: clamp(18px, 3.4vw, 34px) 0 7px;
 }
 
 .tagline {
   color: var(--muted);
   font-family: var(--serif);
-  font-size: clamp(1rem, 2vw, 1.28rem);
+  font-size: clamp(1rem, 1.8vw, 1.2rem);
   font-style: italic;
-  margin: 0 0 20px;
+  margin: 0 0 16px;
 }
 
 .section-nav {
@@ -141,7 +141,7 @@ img {
   font-weight: 700;
   letter-spacing: 0.08em;
   margin-top: -1px;
-  padding: 13px clamp(12px, 2.4vw, 24px) 12px;
+  padding: 11px clamp(12px, 2.4vw, 24px) 10px;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -157,7 +157,7 @@ img {
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(180px, 1fr) auto auto;
-  padding: 12px 0;
+  padding: 10px 0;
 }
 
 .search-box input {
@@ -235,14 +235,14 @@ img {
 .layout {
   align-items: start;
   display: grid;
-  gap: clamp(22px, 3vw, 42px);
-  grid-template-columns: 280px minmax(0, 1fr);
-  padding-top: 24px;
+  gap: clamp(20px, 2.6vw, 34px);
+  grid-template-columns: clamp(180px, 19vw, 235px) minmax(0, 1fr);
+  padding-top: 22px;
 }
 
 .sources-panel {
   border-right: 1px solid var(--rule);
-  padding-right: clamp(16px, 2vw, 28px);
+  padding-right: clamp(14px, 1.6vw, 22px);
   position: sticky;
   top: 16px;
 }
@@ -365,17 +365,18 @@ img {
 }
 
 .front-grid {
+  align-items: start;
   display: grid;
-  gap: 24px;
-  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 0.75fr);
-  margin-bottom: 26px;
+  gap: clamp(20px, 2.2vw, 28px);
+  grid-template-columns: minmax(0, 1.65fr) minmax(230px, 0.8fr);
+  margin-bottom: 24px;
 }
 
 .secondary-stack {
   border-left: 1px solid var(--rule);
   display: grid;
   gap: 0;
-  padding-left: 22px;
+  padding-left: clamp(16px, 1.8vw, 22px);
 }
 
 .story {
@@ -384,8 +385,8 @@ img {
 
 .story + .story {
   border-top: 1px solid var(--rule);
-  margin-top: 18px;
-  padding-top: 18px;
+  margin-top: 14px;
+  padding-top: 14px;
 }
 
 .kicker {
@@ -411,6 +412,7 @@ img {
   letter-spacing: -0.015em;
   line-height: 1.08;
   margin: 0;
+  text-wrap: balance;
 }
 
 .story-title a {
@@ -424,28 +426,47 @@ img {
 }
 
 .story.lead .story-title {
-  font-size: clamp(2rem, 4.3vw, 4rem);
+  font-size: clamp(2.05rem, 3.8vw, 3.4rem);
+  line-height: 1.04;
 }
 
 .story.secondary .story-title {
-  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  font-size: clamp(1.2rem, 1.7vw, 1.48rem);
+  line-height: 1.12;
 }
 
 .story.compact .story-title {
-  font-size: clamp(1.25rem, 2vw, 1.7rem);
+  font-size: clamp(1.15rem, 1.55vw, 1.38rem);
+  line-height: 1.15;
 }
 
 .story-summary {
   color: #343434;
   font-family: var(--serif);
-  font-size: 1.02rem;
-  line-height: 1.48;
-  margin: 10px 0 0;
+  font-size: 0.98rem;
+  line-height: 1.46;
+  margin: 8px 0 0;
 }
 
 .story.lead .story-summary {
-  font-size: clamp(1.06rem, 1.7vw, 1.28rem);
-  max-width: 72ch;
+  font-size: clamp(1rem, 1.25vw, 1.12rem);
+  line-height: 1.5;
+  max-width: 68ch;
+}
+
+.story.secondary .story-summary,
+.story.compact .story-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+
+.story.secondary .story-summary {
+  -webkit-line-clamp: 4;
+}
+
+.story.compact .story-summary {
+  -webkit-line-clamp: 2;
 }
 
 .byline {
@@ -471,7 +492,7 @@ img {
 
 .story.compact .story-media img,
 .story.secondary .story-media img {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9;
 }
 
 .media-placeholder {
@@ -488,8 +509,8 @@ img {
 .compact-layout {
   align-items: start;
   display: grid;
-  gap: 18px;
-  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 140px;
 }
 
 .compact-layout.no-media {
@@ -503,8 +524,8 @@ img {
 .story-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 12px;
+  gap: 7px 14px;
+  margin-top: 10px;
 }
 
 .action-button {
@@ -607,6 +628,12 @@ img {
   margin-top: 42px;
   padding-top: 13px;
   text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .feed-meta .ranking-note {
+    display: none;
+  }
 }
 
 @media (max-width: 980px) {
