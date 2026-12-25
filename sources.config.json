@@ -1,0 +1,13 @@
+{
+  "refreshIntervalMinutes": 20,
+  "sources": [
+    {
+      "title": "Sean Foo",
+      "url": "https://www.youtube.com/@SeanFooGold"
+    },
+    {
+      "title": "The Duran",
+      "url": "https://www.youtube.com/@TheDuran"
+    }
+  ]
+}
