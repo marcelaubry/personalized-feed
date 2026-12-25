@@ -42,7 +42,18 @@ export function cleanText(value = '') {
 export function truncateText(value = '', maxLength = 280) {
   const clean = cleanText(value);
   if (clean.length <= maxLength) return clean;
-  return `${clean.slice(0, maxLength - 1).replace(/[\s,.;:!?-]+$/, '')}…`;
+  const window = clean.slice(0, maxLength - 1);
+  const sentenceBoundary = Math.max(window.lastIndexOf('. '), window.lastIndexOf('? '), window.lastIndexOf('! '));
+  if (sentenceBoundary > maxLength * 0.45) return window.slice(0, sentenceBoundary + 1).trim();
+  const punctuationBoundary = Math.max(window.lastIndexOf(', '), window.lastIndexOf('; '), window.lastIndexOf(' — '));
+  if (punctuationBoundary > maxLength * 0.6) return `${window.slice(0, punctuationBoundary).trim()}…`;
+  const lastWordBoundary = window.lastIndexOf(' ');
+  const cutLength = lastWordBoundary > maxLength * 0.55 ? lastWordBoundary : window.length;
+  const cut = window
+    .slice(0, cutLength)
+    .replace(/\s+(a|an|and|as|at|by|for|from|in|into|of|on|or|the|to|with)$/i, '')
+    .replace(/[\s,.;:!?-]+$/, '');
+  return `${cut}…`;
 }
 
 function cleanSummaryText(value = '', maxLength = 320) {
@@ -51,21 +62,24 @@ function cleanSummaryText(value = '', maxLength = 320) {
     .replace(/<\/(p|div|li)>/gi, '\n')
     .replace(/<[^>]*>/g, ' ');
   const decoded = decodeHtmlEntities(withLineBreaks);
-  const promotionalPattern = /(affiliate|bit\.ly|buy gold|buy silver|checkout|discount|follow me|follow us|join me|limited to the|linktree|merch|patreon|paypal|promo code|shop now|sign up|sponsor|subscribe|use the code)/i;
+  const promotionalPattern = /(affiliate|bit\.ly|buy gold|buy silver|checkout|discount|follow me|follow us|join me|limited to the|linktree|merch|patreon|paypal|promo code|shop now|sign up|sponsor|subscribe|use the code|learn how to|here's how|not financial advice|investment advice)/i;
+  const inlineBoilerplatePattern = /(^|\s)(follow\s+(me|us)|join me|helpful videos|related videos|watch more|use the code|promo code|buy gold|buy silver|learn how to|here's how|the information presented|not financial advice|investment advice|chapters?:|timestamps?:|support this channel|thanks for watching)/i;
   const lines = decoded
     .split(/\n+/)
-    .map((line) =>
-      line
+    .map((line) => {
+      let normalized = line
         .replace(/\p{Extended_Pictographic}/gu, ' ')
         .replace(/https?:\/\/\S+/gi, ' ')
         .replace(/\s+/g, ' ')
-        .trim()
-    )
-    .filter(Boolean);
+        .trim();
+      const boilerplateIndex = normalized.search(inlineBoilerplatePattern);
+      if (boilerplateIndex >= 0) normalized = normalized.slice(0, boilerplateIndex).trim();
+      return normalized;
+    })
+    .filter((line) => line && !/^[-•*]/.test(line));
   const editorialLines = lines.filter((line) => !promotionalPattern.test(line) && line.length >= 24);
-  const summary = editorialLines.length
-    ? editorialLines.join(' ')
-    : lines.join(' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\p{Extended_Pictographic}/gu, ' ');
+  const fallbackLines = lines.filter((line) => !promotionalPattern.test(line));
+  const summary = (editorialLines.length ? editorialLines : fallbackLines).join(' ');
   return truncateText(summary, maxLength);
 }
 
