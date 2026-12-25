@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f5ef" />
+    <meta
+      name="description"
+      content="A personalized editorial feed built from the publications and channels you choose."
+    />
+    <title>The Personal Wire</title>
+    <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#feed">Skip to feed</a>
+    <div class="paper">
+      <header class="masthead">
+        <div class="masthead-meta" aria-label="Edition details">
+          <span id="current-date">Loading edition…</span>
+          <span aria-hidden="true">·</span>
+          <span>Personal edition</span>
+          <span aria-hidden="true">·</span>
+          <span id="update-line">Preparing the wire</span>
+        </div>
+        <h1>The Personal Wire</h1>
+        <p class="tagline">The sources you choose, arranged like a front page.</p>
+        <nav class="section-nav" aria-label="Feed views">
+          <button type="button" data-view="foryou" class="nav-button">For you</button>
+          <button type="button" data-view="latest" class="nav-button">Latest</button>
+          <button type="button" data-view="videos" class="nav-button">Videos</button>
+          <button type="button" data-view="saved" class="nav-button">Saved</button>
+        </nav>
+      </header>
+
+      <section class="toolbar" aria-label="Feed controls">
+        <label class="search-box">
+          <span class="visually-hidden">Search headlines</span>
+          <input id="search-input" type="search" placeholder="Search headlines, sources, topics…" autocomplete="off" />
+        </label>
+        <label class="source-filter">
+          <span>Section</span>
+          <select id="source-filter">
+            <option value="all">All sources</option>
+          </select>
+        </label>
+        <button type="button" id="reload-feed" class="text-button">Check for a new edition</button>
+      </section>
+
+      <div id="notice" class="notice" hidden></div>
+
+      <main class="layout">
+        <aside class="sources-panel" aria-labelledby="sources-heading">
+          <div class="panel-section">
+            <h2 id="sources-heading">Your wire services</h2>
+            <p class="panel-copy">
+              Priority controls shape the For you page on this device. Save stories to teach the ranking what
+              you care about.
+            </p>
+            <ol id="sources-list" class="sources-list"></ol>
+          </div>
+          <div class="panel-section add-source-note">
+            <h2>Add a source</h2>
+            <p>
+              Sources are refreshed when the site is rebuilt by GitHub Actions. Add YouTube channels, RSS or
+              Atom feeds, or publication homepages to
+              <a href="https://github.com/marcelaubry/personalized-feed/edit/main/sources.config.json">sources.config.json</a>.
+            </p>
+          </div>
+        </aside>
+
+        <section id="feed" class="feed-column" aria-live="polite">
+          <div class="feed-meta" id="feed-meta"></div>
+          <div id="feed-container" class="feed-container">
+            <div class="loading-state">
+              <span></span><span></span><span></span>
+              <p>Setting the front page…</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p>
+          Built from publicly available feeds. Personalization stays in this browser’s local storage.
+          <a href="https://github.com/marcelaubry/personalized-feed">View the source</a>
+        </p>
+      </footer>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
